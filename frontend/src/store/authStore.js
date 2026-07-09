@@ -28,8 +28,8 @@ export const useAuthStore = create((set, get) => ({
       set({ user: data.user, token: data.token, loading: false });
       return true;
     } catch (err) {
-      set({ error: err.response?.data?.message || 'Login failed', loading: false });
-      return false;
+      set({ error: 'Email or password is not matching', loading: false });
+      return null; // Return null on failure
     }
   },
 

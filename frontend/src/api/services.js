@@ -80,4 +80,6 @@ export const userAPI = {
   getProfile: () => api.get("/users/profile"),
   updateProfile: (name, email) => api.put("/users/profile", { name, email }),
   getFaceStatus: () => api.get("/users/face-status"),
+
+  deleteStudent: (id) => api.delete(`/users/${id}`),
 };

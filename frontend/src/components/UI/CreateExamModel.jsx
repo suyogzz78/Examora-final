@@ -565,7 +565,7 @@ export function CreateExamModel({
         role="presentation"
       >
         <div
-          className={`modal-content w-full max-w-[920px] overflow-hidden rounded-3xl bg-white shadow-2xl${isClosing ? " closing" : ""}`}
+          className={`modal-content create-exam-modal w-full max-w-[920px] overflow-hidden rounded-3xl bg-white shadow-2xl${isClosing ? " closing" : ""}`}
           onClick={(event) => event.stopPropagation()}
           role="dialog"
           aria-modal="true"
@@ -577,8 +577,8 @@ export function CreateExamModel({
                 <FileText className="h-5 w-5 text-white" />
               </div>
               <div>
-                <h3 className="text-xl font-bold text-white">{isEditMode ? "Edit Exam" : "Create New Exam"}</h3>
-                <p className="mt-0.5 text-sm text-indigo-100">Step {currentStep} of 4</p>
+                <h3 className="modal-header-title text-xl font-bold text-white">{isEditMode ? "Edit Exam" : "Create New Exam"}</h3>
+                <p className="modal-header-step mt-0.5 text-sm text-indigo-100">Step {currentStep} of 4</p>
               </div>
             </div>
             <button
@@ -601,7 +601,7 @@ export function CreateExamModel({
                   return (
                     <div key={step} className="flex justify-center">
                       <span
-                        className={`flex h-6 w-6 items-center justify-center rounded-full border-2 border-white text-xs font-bold ${
+                        className={`modal-step-indicator flex h-6 w-6 items-center justify-center rounded-full border-2 border-white text-xs font-bold ${
                           active ? "bg-indigo-600 text-white" : "bg-gray-300 text-gray-600"
                         }`}
                       >
@@ -625,7 +625,7 @@ export function CreateExamModel({
                     value={examTitle}
                     onChange={(event) => setExamTitle(event.target.value)}
                     placeholder="e.g., Computer Science Final Exam"
-                    className="w-full rounded-[10px] border border-gray-300 px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full rounded-[10px] border border-gray-300 bg-[#f3f4f6] px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
                 <div>
@@ -635,7 +635,7 @@ export function CreateExamModel({
                     value={examDescription}
                     onChange={(event) => setExamDescription(event.target.value)}
                     placeholder="Describe the exam purpose, topics covered, etc."
-                    className="w-full resize-none rounded-[10px] border border-gray-300 px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full resize-none rounded-[10px] border border-gray-300 bg-[#f3f4f6] px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
                 <div>
@@ -681,18 +681,18 @@ export function CreateExamModel({
                       min={1}
                       value={durationMinutes}
                       onChange={(event) => setDurationMinutes(Number(event.target.value) || 0)}
-                      className="w-full rounded-[10px] border border-gray-300 px-3 py-3 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full rounded-[10px] border border-gray-300 bg-[#f3f4f6] px-3 py-3 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
                   </div>
                   <div>
-                    <label className="mb-2 block text-sm font-semibold text-gray-700">Passing Score (%)</label>
+                    <label className="mb-2 block text-sm font-semibold text-gray-700">Passing Marks </label>
                     <input
                       type="number"
                       min={0}
                       max={100}
                       value={passingScore}
                       onChange={(event) => setPassingScore(Number(event.target.value) || 0)}
-                      className="w-full rounded-[10px] border border-gray-300 px-3 py-3 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full rounded-[10px] border border-gray-300 bg-[#f3f4f6] px-3 py-3 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
                   </div>
                 </div>
@@ -705,7 +705,7 @@ export function CreateExamModel({
                       type="date"
                       value={scheduledDate}
                       onChange={(event) => setScheduledDate(event.target.value)}
-                      className="w-full rounded-[10px] border border-gray-300 px-3 py-3 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full rounded-[10px] border border-gray-300 bg-[#f3f4f6] px-3 py-3 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
                   </div>
                   <div>
@@ -714,7 +714,7 @@ export function CreateExamModel({
                       type="time"
                       value={scheduledTime}
                       onChange={(event) => setScheduledTime(event.target.value)}
-                      className="w-full rounded-[10px] border border-gray-300 px-3 py-3 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full rounded-[10px] border border-gray-300 bg-[#f3f4f6] px-3 py-3 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
                   </div>
                 </div>
@@ -731,7 +731,7 @@ export function CreateExamModel({
                   type="button"
                   onClick={handleNext}
                   disabled={!isStep1Valid}
-                  className="rounded-[10px] bg-gradient-to-r from-indigo-500 to-purple-500 px-6 py-2.5 text-sm font-semibold text-white transition-all hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-[10px] bg-gradient-to-r from-indigo-500 to-purple-500 px-6 py-2.5 text-sm font-semibold !text-white transition-all hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Next Step
                 </button>
@@ -745,9 +745,9 @@ export function CreateExamModel({
                   <button
                     type="button"
                     onClick={handleAddQuestion}
-                    className="inline-flex items-center gap-2 rounded-[10px] bg-gradient-to-r from-indigo-500 to-purple-500 px-4 py-2 text-sm font-semibold text-white"
+                    className="inline-flex items-center gap-2 rounded-[10px] bg-gradient-to-r from-indigo-500 to-purple-500 px-4 py-2 text-sm font-semibold !text-white"
                   >
-                    <Plus className="h-4 w-4" /> Add Question
+                      <Plus className="h-4 w-4 !text-white" /> Add Question
                   </button>
                 </div>
 
@@ -770,16 +770,16 @@ export function CreateExamModel({
                       placeholder="Enter your question here..."
                       value={question.text}
                       onChange={(event) => handleQuestionTextChange(question.id, event.target.value)}
-                      className="w-full resize-none rounded-[10px] border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full resize-none rounded-[10px] border border-gray-300 bg-[#f3f4f6] px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
                     <div className="mt-4 flex items-center gap-3">
-                      <label className="text-[16px] font-semibold text-gray-700">Points:</label>
+                      <label className="text-[16px] font-semibold text-gray-700">Marks:</label>
                       <input
                         type="number"
                         min={1}
                         value={question.points}
                         onChange={(event) => handleQuestionPointsChange(question.id, event.target.value)}
-                        className="w-[76px] rounded-[10px] border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium leading-none text-gray-700 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="w-[76px] rounded-[10px] border border-gray-300 bg-[#f3f4f6] px-3 py-1.5 text-sm font-medium leading-none text-gray-700 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                       />
                     </div>
                     <div className="mt-4">
@@ -792,14 +792,14 @@ export function CreateExamModel({
                               name={`correct-option-${question.id}`}
                               checked={question.correctOption === option.id}
                               onChange={() => handleCorrectOptionChange(question.id, option.id)}
-                              className="h-5 w-5 accent-indigo-600"
+                              className="h-5 w-5 appearance-none rounded-full border-2 border-gray-400 bg-[#f3f4f6] checked:border-indigo-600 checked:bg-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                             />
                             <input
                               type="text"
                               value={option.text}
                               onChange={(event) => handleOptionTextChange(question.id, option.id, event.target.value)}
                               placeholder={`Option ${option.id}`}
-                              className="flex-1 rounded-[10px] border border-gray-300 px-3 py-2 text-sm font-normal text-gray-700 placeholder:text-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                              className="flex-1 rounded-[10px] border border-gray-300 bg-[#f3f4f6] px-3 py-2 text-sm font-normal text-gray-700 placeholder:text-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                             />
                             <button
                               type="button"
@@ -815,9 +815,9 @@ export function CreateExamModel({
                       <button
                         type="button"
                         onClick={() => handleAddOption(question.id)}
-                        className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-[10px] bg-gradient-to-r from-indigo-500 to-purple-500 px-4 py-2 text-sm font-semibold text-white"
+                        className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-[10px] bg-gradient-to-r from-indigo-500 to-purple-500 px-4 py-2 text-sm font-semibold !text-white"
                       >
-                        <Plus className="h-4 w-4" /> Add Another Option
+                        <Plus className="h-4 w-4 !text-white" /> Add Another Option
                       </button>
                     </div>
                   </div>
@@ -842,16 +842,16 @@ export function CreateExamModel({
                       placeholder="Enter your question here..."
                       value={question.text}
                       onChange={(event) => handleQuestionTextChange(question.id, event.target.value)}
-                      className="w-full resize-none rounded-[10px] border border-gray-300 px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full resize-none rounded-[10px] border border-gray-300 bg-[#f3f4f6] px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
                     <div className="mt-4 flex items-center gap-3">
-                      <label className="text-[16px] font-semibold text-gray-700">Points:</label>
+                      <label className="text-[16px] font-semibold text-gray-700">Marks:</label>
                       <input
                         type="number"
                         min={1}
                         value={question.points}
                         onChange={(event) => handleQuestionPointsChange(question.id, event.target.value)}
-                        className="w-[76px] rounded-[10px] border border-gray-300 px-3 py-1.5 text-sm font-medium leading-none text-gray-700 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="w-[76px] rounded-[10px] border border-gray-300 bg-[#f3f4f6] px-3 py-1.5 text-sm font-medium leading-none text-gray-700 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                       />
                     </div>
                   </div>
@@ -876,16 +876,16 @@ export function CreateExamModel({
                       placeholder="Enter your question here..."
                       value={question.text}
                       onChange={(event) => handleQuestionTextChange(question.id, event.target.value)}
-                      className="w-full resize-none rounded-[10px] border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full resize-none rounded-[10px] border border-gray-300 bg-[#f3f4f6] px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
                     <div className="mt-4 flex items-center gap-3">
-                      <label className="text-[16px] font-semibold text-gray-700">Points:</label>
+                      <label className="text-[16px] font-semibold text-gray-700">Marks:</label>
                       <input
                         type="number"
                         min={1}
                         value={question.points}
                         onChange={(event) => handleQuestionPointsChange(question.id, event.target.value)}
-                        className="w-[76px] rounded-[10px] border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium leading-none text-gray-700 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="w-[76px] rounded-[10px] border border-gray-300 bg-[#f3f4f6] px-3 py-1.5 text-sm font-medium leading-none text-gray-700 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                       />
                     </div>
                     <div className="mt-4">
@@ -900,14 +900,14 @@ export function CreateExamModel({
                                   value={testCase.input}
                                   onChange={(event) => handleTestCaseChange(question.id, testCase.id, "input", event.target.value)}
                                   placeholder={`Input ${testCase.id}`}
-                                  className="h-10 w-full rounded-[10px] border border-gray-300 px-8 text-[16px] text-gray-700 placeholder:text-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                  className="h-10 w-full rounded-[10px] border border-gray-300 bg-[#f3f4f6] px-8 text-[16px] text-gray-700 placeholder:text-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                                 />
                                 <input
                                   type="text"
                                   value={testCase.output}
                                   onChange={(event) => handleTestCaseChange(question.id, testCase.id, "output", event.target.value)}
                                   placeholder={`Output ${testCase.id}`}
-                                  className="h-10 w-full rounded-[10px] border border-gray-300 px-8 text-[16px] text-gray-700 placeholder:text-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                  className="h-10 w-full rounded-[10px] border border-gray-300 bg-[#f3f4f6] px-8 text-[16px] text-gray-700 placeholder:text-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                                 />
                               </div>
                               <button
@@ -935,11 +935,11 @@ export function CreateExamModel({
                 <div className="rounded-[10px] border border-indigo-200 bg-indigo-50/70 p-4">
                   <div className="flex items-center justify-between text-sm font-semibold text-indigo-900">
                     <span>Total Questions:</span>
-                    <span className="text-3xl">{questions.length}</span>
+                    <span className="text-xl">{questions.length}</span>
                   </div>
                   <div className="mt-2 flex items-center justify-between text-sm font-semibold text-indigo-900">
-                    <span>Total Points:</span>
-                    <span className="text-3xl">{totalPoints}</span>
+                    <span>Total Marks:</span>
+                    <span className="text-xl">{totalPoints}</span>
                   </div>
                 </div>
               </div>
@@ -955,7 +955,7 @@ export function CreateExamModel({
                   type="button"
                   onClick={handleNext}
                   disabled={!isStep2Valid}
-                  className="rounded-[10px] bg-gradient-to-r from-indigo-400 to-purple-400 px-6 py-2.5 text-sm font-semibold text-white transition-all hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-[10px] bg-gradient-to-r from-indigo-400 to-purple-400 px-6 py-2.5 text-sm font-semibold !text-white transition-all hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Next Step
                 </button>
@@ -972,7 +972,7 @@ export function CreateExamModel({
                     value={generalInstructions}
                     onChange={(event) => setGeneralInstructions(event.target.value)}
                     placeholder="Add any specific instructions for candidates..."
-                    className="w-full resize-none rounded-[10px] border border-gray-300 px-4 py-3 text-sm text-gray-700 placeholder:text-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full resize-none rounded-[10px] border border-gray-300 bg-[#f3f4f6] px-4 py-3 text-sm text-gray-700 placeholder:text-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
                 <div>
@@ -1000,7 +1000,7 @@ export function CreateExamModel({
                         onChange={(event) => setNewRule(event.target.value)}
                         onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); handleAddProctoringRule(); } }}
                         placeholder="Add a new rule..."
-                        className="flex-1 rounded-[10px] border border-gray-300 px-3 py-2.5 text-sm text-gray-700 placeholder:text-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="flex-1 rounded-[10px] border border-gray-300 bg-[#f3f4f6] px-3 py-2.5 text-sm text-gray-700 placeholder:text-gray-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                       />
                       <button
                         type="button"
@@ -1024,7 +1024,7 @@ export function CreateExamModel({
                 <button
                   type="button"
                   onClick={handleNext}
-                  className="rounded-[10px] bg-gradient-to-r from-indigo-400 to-purple-400 px-6 py-2.5 text-sm font-semibold text-white transition-all hover:brightness-105"
+                  className="rounded-[10px] bg-gradient-to-r from-indigo-400 to-purple-400 px-6 py-2.5 text-sm font-semibold !text-white transition-all hover:brightness-105"
                 >
                   Next Step
                 </button>

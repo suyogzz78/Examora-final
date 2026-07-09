@@ -10,6 +10,7 @@ import ExamList from './pages/admin/ExamList';
 import StudentDashboard from './pages/student/StudentDashboard';
 import ExamRoom from './pages/student/ExamRoom';
 import SessionDetails from './pages/admin/SessionDetails'; // Add this import
+import { ToastContainer } from './components/UI/Toast.jsx';
 
 function ProtectedRoute({ children, requiredRole }) {
   const { user } = useAuthStore();
@@ -32,6 +33,7 @@ function App() {
         v7_relativeSplatPath: true,
       }}
     >
+      <ToastContainer />
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<Login />} />

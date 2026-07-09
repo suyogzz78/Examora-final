@@ -4,11 +4,16 @@ import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
 import { sessionAPI, proctoringAPI } from '../../api/services';
+<<<<<<< HEAD
 import AudioMonitor from '../../services/AudioMonitor';
 import { 
   AlertTriangle, Camera, Shield, Eye, Monitor, 
   Mic, MicOff, Volume2, VolumeX, Headphones 
 } from 'lucide-react';
+=======
+import { AlertTriangle, Camera, Shield, Eye, Monitor } from 'lucide-react';
+import { showToast } from '../../hooks/useToast';
+>>>>>>> b187926d (examora frontend: all features pushed all at once)
 
 // Load face-api dynamically
 let faceapi;
@@ -42,8 +47,12 @@ export default function ExamRoom() {
     audioViolations: 0
   });
   const [showAlert, setShowAlert] = useState(null);
+<<<<<<< HEAD
   const [recentViolations, setRecentViolations] = useState([]);
   
+=======
+
+>>>>>>> b187926d (examora frontend: all features pushed all at once)
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const timerRef = useRef(null);
@@ -141,13 +150,13 @@ export default function ExamRoom() {
       try {
         const faceapiModule = await loadFaceApi();
         const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
-        
+
         await Promise.all([
           faceapiModule.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
           faceapiModule.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
           faceapiModule.nets.faceRecognitionNet.loadFromUri(MODEL_URL),
         ]);
-        
+
         console.log('✅ Face-api models loaded');
         setModelsLoaded(true);
         startCamera();
@@ -155,9 +164,9 @@ export default function ExamRoom() {
         console.error('Failed to load face-api:', err);
       }
     };
-    
+
     initFaceApi();
-    
+
     return () => {
       if (streamRef.current) {
         streamRef.current.getTracks().forEach(track => track.stop());
@@ -170,10 +179,10 @@ export default function ExamRoom() {
 
   const startCamera = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ 
-        video: { width: 640, height: 480, facingMode: 'user' } 
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: 640, height: 480, facingMode: 'user' }
       });
-      
+
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         streamRef.current = stream;
@@ -195,7 +204,7 @@ export default function ExamRoom() {
         const sessionData = res.data.session;
         setSession(sessionData);
         setExam(sessionData.exam);
-        
+
         const savedAnswers = {};
         if (sessionData.answers) {
           sessionData.answers.forEach(ans => {
@@ -203,14 +212,14 @@ export default function ExamRoom() {
           });
         }
         setAnswers(savedAnswers);
-        
+
         if (sessionData.startedAt && sessionData.exam?.duration) {
           const started = new Date(sessionData.startedAt);
           const now = new Date();
           const elapsed = Math.floor((now - started) / 1000);
           const remaining = Math.max(0, (sessionData.exam.duration * 60) - elapsed);
           setTimeLeft(remaining);
-          
+
           timerRef.current = setInterval(() => {
             setTimeLeft(prev => {
               if (prev <= 1) {
@@ -222,40 +231,48 @@ export default function ExamRoom() {
             });
           }, 1000);
         }
-        
+
         setLoading(false);
       } catch (err) {
         console.error('Failed to load session:', err);
         navigate('/student/dashboard');
       }
     };
-    
+
     if (sessionId) loadSession();
   }, [sessionId]);
 
-  // Proctoring check function
+  // Proctoring check
   const performProctoringCheck = async () => {
     if (!modelsLoaded || !videoRef.current) return;
-    
+
     try {
       const faceapiModule = await loadFaceApi();
+<<<<<<< HEAD
       const frameImage = captureFrameAsBase64();
       
+=======
+
+>>>>>>> b187926d (examora frontend: all features pushed all at once)
       const detection = await faceapiModule
         .detectSingleFace(videoRef.current, new faceapiModule.SsdMobilenetv1Options())
         .withFaceLandmarks()
         .withFaceDescriptor();
-      
+
       const hasFace = !!detection;
       let faceDescriptor = null;
       let headYaw = 0, headPitch = 0;
-      
+
       if (detection) {
         faceDescriptor = Array.from(detection.descriptor);
+<<<<<<< HEAD
+=======
+
+>>>>>>> b187926d (examora frontend: all features pushed all at once)
         const landmarks = detection.landmarks;
         const nose = landmarks.getNose();
         const jawOutline = landmarks.getJawOutline();
-        
+
         if (nose.length > 0 && jawOutline.length > 0) {
           const noseX = nose[0].x;
           const leftJaw = jawOutline[0].x;
@@ -263,6 +280,7 @@ export default function ExamRoom() {
           headYaw = ((noseX - ((leftJaw + rightJaw) / 2)) / (rightJaw - leftJaw)) * 60;
           headPitch = ((nose[0].y - (landmarks.getLeftEye()[0]?.y || 0)) / 50) * 30;
         }
+<<<<<<< HEAD
       }
       
       const isHeadStable = Math.abs(headYaw) < 30 && Math.abs(headPitch) < 25;
@@ -270,8 +288,19 @@ export default function ExamRoom() {
       
       setProctoringStatus(prev => ({
         ...prev,
+=======
+
+        console.log(`📊 Face detected - Head Yaw: ${headYaw.toFixed(1)}°, Pitch: ${headPitch.toFixed(1)}°`);
+      }
+
+      const isHeadStable = Math.abs(headYaw) < 30 && Math.abs(headPitch) < 25;
+      const faceCount = hasFace ? 1 : 0;
+
+      setProctoringStatus({
+>>>>>>> b187926d (examora frontend: all features pushed all at once)
         faceDetected: hasFace,
         headStable: isHeadStable,
+<<<<<<< HEAD
       }));
       
       const result = await proctoringAPI.verify(
@@ -283,6 +312,24 @@ export default function ExamRoom() {
         frameImage
       );
       
+=======
+        gazeNormal: true,
+        violations: 0
+      });
+
+      const proctoringData = {
+        sessionId,
+        liveDescriptor: faceDescriptor,
+        faceCount,
+        headPose: { yaw: headYaw, pitch: headPitch, roll: 0 },
+        gazeAngle: { x: 0, y: 0 },
+        isFullscreen: !!document.fullscreenElement,
+        hasFocus: document.hasFocus()
+      };
+
+      const result = await proctoringAPI.verify(proctoringData);
+
+>>>>>>> b187926d (examora frontend: all features pushed all at once)
       if (result.data.violations > 0) {
         setProctoringStatus(prev => ({ ...prev, violations: result.data.violations }));
         setShowAlert({
@@ -292,19 +339,23 @@ export default function ExamRoom() {
         });
         setTimeout(() => setShowAlert(null), 5000);
       }
-      
     } catch (err) {
       console.error('Proctoring check failed:', err);
     }
   };
 
-  // Start periodic proctoring checks
+  // Start periodic proctoring
   useEffect(() => {
     if (!modelsLoaded || !sessionId) return;
+<<<<<<< HEAD
     
     setTimeout(performProctoringCheck, 2000);
     proctoringIntervalRef.current = setInterval(performProctoringCheck, 3000);
     
+=======
+    setTimeout(performProctoringCheck, 2000);
+    proctoringIntervalRef.current = setInterval(performProctoringCheck, 15000);
+>>>>>>> b187926d (examora frontend: all features pushed all at once)
     return () => {
       if (proctoringIntervalRef.current) clearInterval(proctoringIntervalRef.current);
     };
@@ -314,7 +365,6 @@ export default function ExamRoom() {
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.hidden && sessionId) {
-        console.log('⚠️ Tab switch detected!');
         proctoringAPI.logTabSwitch(sessionId);
         setShowAlert({ 
           message: '⚠️ Tab switch detected! Stay on exam tab.',
@@ -324,7 +374,6 @@ export default function ExamRoom() {
         setTimeout(() => setShowAlert(null), 5000);
       }
     };
-    
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
   }, [sessionId]);
@@ -344,17 +393,30 @@ export default function ExamRoom() {
     setSubmitting(true);
     stopAudioMonitoring();
     try {
+      // Debug: ensure the logged-in user matches the session student
+      if (session && session.student && user) {
+        const sessionStudentId = String(session.student._id || session.student);
+        const currentUserId = String(user._id || user.id || user._id);
+        console.debug('Submitting exam — session student:', sessionStudentId, 'current user:', currentUserId);
+        if (sessionStudentId !== currentUserId) {
+          showToast('error', 'Cannot submit', `You are not the student for this session (session student: ${sessionStudentId})`);
+          setSubmitting(false);
+          return;
+        }
+      }
+
       await sessionAPI.complete(sessionId);
-      alert('Exam submitted successfully!');
+      showToast('success', 'Exam submitted successfully!');
       navigate('/student/dashboard');
     } catch (err) {
       console.error('Failed to submit exam:', err);
-      alert('Error submitting exam.');
+      showToast('error', 'Error submitting exam', err.response?.data?.message || err.message || '');
     } finally {
       setSubmitting(false);
     }
   };
 
+<<<<<<< HEAD
   const toggleAudio = () => {
     if (audioEnabled) {
       stopAudioMonitoring();
@@ -364,6 +426,15 @@ export default function ExamRoom() {
       setupAudioMonitoring();
     }
   };
+=======
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
+        <div className="text-slate-400">Loading exam...</div>
+      </div>
+    );
+  }
+>>>>>>> b187926d (examora frontend: all features pushed all at once)
 
   // Helper function to get audio level color
   const getAudioLevelColor = (level) => {
@@ -392,7 +463,9 @@ export default function ExamRoom() {
   const currentAnswer = currentQuestion?._id ? answers[currentQuestion._id] || '' : '';
 
   return (
+    // ExamRoom is intentionally always dark — this is a focused exam environment
     <div className="min-h-screen bg-gradient-to-br from-slate-950 to-slate-900">
+<<<<<<< HEAD
       {/* Proctoring Status Bar - Modern Tailwind Design */}
       <div className="fixed top-0 left-0 right-0 z-50 bg-slate-900/95 backdrop-blur-sm border-b border-slate-700/50 shadow-lg">
         <div className="px-4 py-2">
@@ -497,13 +570,51 @@ export default function ExamRoom() {
               </div>
             </div>
           )}
+=======
+
+      {/* Proctoring Status Bar */}
+      <div className="fixed top-0 left-0 right-0 z-50 bg-slate-900/95 border-b border-slate-700 px-4 py-2">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className={`flex items-center gap-1.5 px-2 py-1 rounded-full text-xs ${
+              proctoringStatus.faceDetected ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'
+            }`}>
+              <Shield className="w-3 h-3" />
+              <span>{proctoringStatus.faceDetected ? 'Face OK' : 'No Face'}</span>
+            </div>
+
+            <div className={`flex items-center gap-1.5 px-2 py-1 rounded-full text-xs ${
+              proctoringStatus.headStable ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'
+            }`}>
+              <Monitor className="w-3 h-3" />
+              <span>{proctoringStatus.headStable ? 'Head Stable' : 'Head Movement'}</span>
+            </div>
+
+            <div className="flex items-center gap-1.5 px-2 py-1 rounded-full text-xs bg-blue-500/20 text-blue-400">
+              <Eye className="w-3 h-3" />
+              <span>Violations: {proctoringStatus.violations}</span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Camera className={`w-4 h-4 ${modelsLoaded ? 'text-green-400' : 'text-yellow-400'}`} />
+            <span className="text-xs text-slate-300">
+              {modelsLoaded ? 'Proctoring Active' : 'Loading...'}
+            </span>
+          </div>
+>>>>>>> b187926d (examora frontend: all features pushed all at once)
         </div>
       </div>
 
       {/* Floating Alert Banner */}
       {showAlert && (
+<<<<<<< HEAD
         <div className={`fixed top-14 left-1/2 transform -translate-x-1/2 z-50 px-4 py-2 rounded-lg shadow-lg animate-pulse ${showAlert.type} text-white`}>
           <div className="flex items-center gap-2 text-sm font-medium">
+=======
+        <div className="fixed top-12 left-1/2 transform -translate-x-1/2 z-50 bg-yellow-500 text-slate-900 px-4 py-2 rounded-lg shadow-lg">
+          <div className="flex items-center gap-2">
+>>>>>>> b187926d (examora frontend: all features pushed all at once)
             <AlertTriangle className="w-4 h-4" />
             <span>{showAlert.message}</span>
           </div>
@@ -532,9 +643,16 @@ export default function ExamRoom() {
       </div>
 
       {/* Main Content */}
+<<<<<<< HEAD
       <div className="p-6 pt-20">
         {/* Exam Header */}
         <div className="bg-slate-800/50 backdrop-blur-sm border border-slate-700 rounded-xl p-4 mb-6">
+=======
+      <div className="p-6 pt-14">
+
+        {/* Exam header */}
+        <div className="bg-slate-800/50 border border-slate-700 rounded-xl p-4 mb-6">
+>>>>>>> b187926d (examora frontend: all features pushed all at once)
           <div className="flex justify-between items-center">
             <div>
               <h1 className="text-xl font-bold text-white">{exam?.title}</h1>
@@ -549,14 +667,21 @@ export default function ExamRoom() {
           </div>
         </div>
 
+<<<<<<< HEAD
         {/* Question Section */}
         <div className="bg-slate-800/50 backdrop-blur-sm border border-slate-700 rounded-xl p-6">
           {/* Progress Bar */}
           <div className="mb-6">
+=======
+        {/* Question card */}
+        <div className="bg-slate-800/50 border border-slate-700 rounded-xl p-6">
+          <div className="mb-4">
+>>>>>>> b187926d (examora frontend: all features pushed all at once)
             <div className="flex justify-between text-sm text-slate-400 mb-2">
               <span>Question {currentQuestionIndex + 1} of {exam?.questions?.length}</span>
               <span>Points: {currentQuestion?.points || 0}</span>
             </div>
+<<<<<<< HEAD
             <div className="w-full bg-slate-700 rounded-full h-2">
               <div 
                 className="bg-gradient-to-r from-blue-500 to-purple-600 h-2 rounded-full transition-all duration-300" 
@@ -579,6 +704,24 @@ export default function ExamRoom() {
                       ? 'bg-blue-500/20 border border-blue-500/50 shadow-lg' 
                       : 'bg-slate-700/30 border border-slate-600 hover:bg-slate-700/50'
                   }`}
+=======
+            <div className="w-full bg-slate-700 rounded-full h-1.5">
+              <div
+                className="bg-blue-500 h-1.5 rounded-full transition-all"
+                style={{ width: `${((currentQuestionIndex + 1) / (exam?.questions?.length || 1)) * 100}%` }}
+              />
+            </div>
+          </div>
+
+          <h3 className="text-lg font-semibold text-white mb-4">{currentQuestion?.text}</h3>
+
+          {currentQuestion?.type === 'multiple-choice' && currentQuestion?.options && (
+            <div className="space-y-2">
+              {currentQuestion.options.map((option) => (
+                <label
+                  key={option.id}
+                  className="flex items-center gap-3 p-3 bg-slate-700/30 rounded-lg cursor-pointer hover:bg-slate-700/50 transition-colors"
+>>>>>>> b187926d (examora frontend: all features pushed all at once)
                 >
                   <input
                     type="radio"
@@ -598,7 +741,7 @@ export default function ExamRoom() {
               ))}
             </div>
           )}
-          
+
           {currentQuestion?.type === 'writing' && (
             <textarea
               value={currentAnswer}
@@ -609,6 +752,7 @@ export default function ExamRoom() {
               }}
               onBlur={() => currentQuestion?._id && handleSaveAnswer(currentQuestion._id, currentAnswer)}
               placeholder="Type your answer here..."
+<<<<<<< HEAD
               rows={6}
               className="w-full p-3 bg-slate-700/30 border border-slate-600 rounded-lg text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 resize-none"
             />
@@ -626,23 +770,35 @@ export default function ExamRoom() {
               placeholder="Write your code here..."
               rows={8}
               className="w-full p-3 bg-slate-700/30 border border-slate-600 rounded-lg text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 font-mono text-sm"
+=======
+              className="w-full p-3 bg-slate-700/30 border border-slate-600 rounded-lg text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none min-h-[150px] resize-none"
+>>>>>>> b187926d (examora frontend: all features pushed all at once)
             />
           )}
         </div>
 
+<<<<<<< HEAD
         {/* Navigation Buttons */}
         <div className="flex justify-between mt-6 gap-4">
+=======
+        {/* Navigation */}
+        <div className="flex justify-between mt-6">
+>>>>>>> b187926d (examora frontend: all features pushed all at once)
           <button
             onClick={() => {
               if (currentQuestion?._id) handleSaveAnswer(currentQuestion._id, currentAnswer);
               if (currentQuestionIndex > 0) setCurrentQuestionIndex(prev => prev - 1);
             }}
             disabled={currentQuestionIndex === 0}
+<<<<<<< HEAD
             className="px-6 py-2.5 rounded-lg bg-slate-700 text-white font-medium disabled:opacity-50 hover:bg-slate-600 transition-all duration-200 disabled:cursor-not-allowed"
+=======
+            className="px-5 py-2 rounded-lg bg-slate-700 text-white disabled:opacity-50 hover:bg-slate-600 transition-colors"
+>>>>>>> b187926d (examora frontend: all features pushed all at once)
           >
             ← Previous
           </button>
-          
+
           <button
             onClick={() => {
               if (currentQuestionIndex + 1 === exam?.questions?.length) {
@@ -653,7 +809,11 @@ export default function ExamRoom() {
               }
             }}
             disabled={submitting}
+<<<<<<< HEAD
             className="px-6 py-2.5 rounded-lg bg-gradient-to-r from-blue-500 to-purple-600 text-white font-medium disabled:opacity-50 transition-all duration-200 hover:shadow-lg hover:shadow-blue-500/25 disabled:cursor-not-allowed"
+=======
+            className="px-5 py-2 rounded-lg bg-gradient-to-r from-blue-500 to-purple-600 text-white font-semibold disabled:opacity-50 hover:opacity-90 transition-opacity"
+>>>>>>> b187926d (examora frontend: all features pushed all at once)
           >
             {currentQuestionIndex + 1 === exam?.questions?.length ? 'Submit Exam →' : 'Next →'}
           </button>
