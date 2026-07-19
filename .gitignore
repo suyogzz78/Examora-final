@@ -116,3 +116,9 @@ python-service/package-lock.json
 *.dll
 *.so
 *.dylib
+# Node modules
+node_modules/
+**/node_modules/
+*/node_modules/
+frontend/node_modules/
+backend/node_modules/
