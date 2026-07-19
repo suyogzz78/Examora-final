@@ -30,7 +30,18 @@ const violationMap = {
 
 export const verifyProctoring = async (req, res, next) => {
   try {
-    const { sessionId, frameImage, hasFocus } = req.body;
+    console.log('📥 Received proctoring data:', req.body);
+    
+    const { 
+      sessionId, 
+      frameImage, 
+      hasFocus,
+      liveDescriptor,
+      headPose,
+      gazeAngle,
+      faceCount,
+      violations: frontendViolations 
+    } = req.body;
     
     if (!sessionId) {
       return res.status(400).json({ message: 'sessionId is required' });
@@ -57,80 +68,112 @@ export const verifyProctoring = async (req, res, next) => {
     let runningScore = 0;
     let identityVerified = sessionState.identityConfirmed;
     
-    // Call Python service for analysis
-    if (frameImage) {
-      try {
-        // Get face verification
-        if (session.student) {
-          const knnResult = await pythonAPI.verifyFace(frameImage, session.student._id.toString());
-          identityVerified = knnResult.verified;
-          sessionState.identityConfirmed = identityVerified;
-          
-          if (!identityVerified) {
-            violations.push({
-              type: 'face_mismatch',
-              severity: 'high',
-              score: 10,
-              timestamp: new Date()
-            });
-            runningScore += 10;
-          }
-        }
+    // ===== PROCESS FRONTEND VIOLATIONS (Head Pose, Gaze, etc.) =====
+    if (frontendViolations && frontendViolations.length > 0) {
+      console.log('📊 Frontend violations:', frontendViolations);
+      for (const v of frontendViolations) {
+        const mappedType = violationMap[v.type] || v.type;
+        const severity = v.severity || 'medium';
+        const score = v.score || (severity === 'high' ? 10 : 5);
         
-        // Get frame analysis (head pose, gaze, etc.)
-        const analysis = await pythonAPI.analyzeFrame(frameImage, sessionId);
-        
-        // Process violations from Python
-        for (const v of analysis.violations || []) {
-          const mappedType = violationMap[v.type] || v.type;
-          
-          // Skip if already added
-          const alreadyExists = violations.some(existing => existing.type === mappedType);
-          if (!alreadyExists) {
-            const severity = v.severity === 'high' ? 'high' : 'medium';
-            const score = severity === 'high' ? 10 : 3;
-            
-            violations.push({
-              type: mappedType,
-              severity: severity,
-              score: score,
-              timestamp: new Date(),
-              metadata: { original_type: v.type, value: v.value }
-            });
-            runningScore += score;
+        violations.push({
+          type: mappedType,
+          severity: severity,
+          score: score,
+          timestamp: new Date(),
+          metadata: { 
+            original_type: v.type, 
+            value: v.value,
+            source: 'frontend'
           }
-        }
-        
-        // Add head pose directly from analysis
-        if (analysis.headPose) {
-          if (Math.abs(analysis.headPose.yaw) > 20) {
-            violations.push({
-              type: 'head_pose',
-              severity: 'medium',
-              score: 3,
-              timestamp: new Date(),
-              metadata: { yaw: analysis.headPose.yaw }
-            });
-            runningScore += 3;
-          }
-          if (Math.abs(analysis.headPose.pitch) > 20) {
-            violations.push({
-              type: 'head_pose',
-              severity: 'medium',
-              score: 3,
-              timestamp: new Date(),
-              metadata: { pitch: analysis.headPose.pitch }
-            });
-            runningScore += 3;
-          }
-        }
-        
-      } catch (err) {
-        console.error('Python error:', err.message);
+        });
+        runningScore += score;
       }
     }
     
-    // Browser focus check
+    // ===== PROCESS HEAD POSE FROM FRONTEND =====
+    if (headPose) {
+      if (Math.abs(headPose.yaw || 0) > 25) {
+        violations.push({
+          type: 'head_pose',
+          severity: 'medium',
+          score: 5,
+          timestamp: new Date(),
+          metadata: { yaw: headPose.yaw, source: 'frontend' }
+        });
+        runningScore += 5;
+      }
+      if (Math.abs(headPose.pitch || 0) > 25) {
+        violations.push({
+          type: 'head_pose',
+          severity: 'medium',
+          score: 5,
+          timestamp: new Date(),
+          metadata: { pitch: headPose.pitch, source: 'frontend' }
+        });
+        runningScore += 5;
+      }
+    }
+    
+    // ===== PROCESS GAZE FROM FRONTEND =====
+    if (gazeAngle) {
+      const gazeMagnitude = Math.sqrt(
+        (gazeAngle.x || 0) * (gazeAngle.x || 0) + 
+        (gazeAngle.y || 0) * (gazeAngle.y || 0)
+      );
+      if (gazeMagnitude > 20) {
+        violations.push({
+          type: 'gaze_deviation',
+          severity: 'medium',
+          score: 5,
+          timestamp: new Date(),
+          metadata: { gazeX: gazeAngle.x, gazeY: gazeAngle.y, source: 'frontend' }
+        });
+        runningScore += 5;
+      }
+    }
+    
+    // ===== FACE COUNT VIOLATIONS =====
+    if (faceCount === 0) {
+      violations.push({
+        type: 'face_not_detected',
+        severity: 'high',
+        score: 10,
+        timestamp: new Date()
+      });
+      runningScore += 10;
+    } else if (faceCount > 1) {
+      violations.push({
+        type: 'multiple_faces',
+        severity: 'high',
+        score: 10,
+        timestamp: new Date()
+      });
+      runningScore += 10;
+    }
+    
+    // ===== CALL PYTHON SERVICE FOR FACE VERIFICATION =====
+    if (frameImage && session.student) {
+      try {
+        const knnResult = await pythonAPI.verifyFace(frameImage, session.student._id.toString());
+        identityVerified = knnResult.verified;
+        sessionState.identityConfirmed = identityVerified;
+        
+        if (!identityVerified) {
+          violations.push({
+            type: 'face_mismatch',
+            severity: 'high',
+            score: 10,
+            timestamp: new Date()
+          });
+          runningScore += 10;
+        }
+      } catch (err) {
+        console.error('Python verification error:', err.message);
+      }
+    }
+    
+    // ===== BROWSER FOCUS CHECK =====
     if (hasFocus === false) {
       violations.push({
         type: 'window_focus_lost',
@@ -141,7 +184,7 @@ export const verifyProctoring = async (req, res, next) => {
       runningScore += 3;
     }
     
-    // Save violations to session
+    // ===== SAVE VIOLATIONS =====
     for (const v of violations) {
       session.violations.push({
         type: v.type,
@@ -151,18 +194,20 @@ export const verifyProctoring = async (req, res, next) => {
       });
     }
     
-    // Update session state
+    // ===== UPDATE SESSION STATE =====
     sessionState.totalScore += runningScore;
     sessionState.frameCount++;
     sessionStates.set(sessionId, sessionState);
     
-    // Flag session if too many violations
-    if (sessionState.totalScore >= 15 && session.status === 'in_progress') {
+    // ===== FLAG SESSION IF TOO MANY VIOLATIONS =====
+    if (sessionState.totalScore >= 30 && session.status === 'in_progress') {
       session.status = 'flagged';
       session.flaggedReason = `Excessive violations: ${sessionState.totalScore} points`;
+      session.flaggedAt = new Date();
     }
     
     session.identityVerified = identityVerified;
+    session.violationScore = sessionState.totalScore;
     await session.save();
     
     console.log(`✅ Proctoring: verified=${identityVerified}, violations=${violations.length}, totalScore=${sessionState.totalScore}`);
@@ -172,7 +217,7 @@ export const verifyProctoring = async (req, res, next) => {
       violations: violations.length,
       violationTypes: violations.map(v => v.type),
       totalScore: sessionState.totalScore,
-      flagged: sessionState.totalScore >= 15,
+      flagged: sessionState.totalScore >= 30,
       frameNumber: sessionState.frameCount
     });
     

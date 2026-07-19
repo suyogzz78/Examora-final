@@ -1,15 +1,15 @@
 import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuthStore } from './store/authStore';
-import Landing from './pages/Landing';
-import Login from './pages/auth/Login';
-import Register from './pages/auth/Register';
-import FaceRegistration from './pages/FaceRegistration';
-import AdminDashboard from './pages/admin/AdminDashboard';
-import ExamList from './pages/admin/ExamList';
-import StudentDashboard from './pages/student/StudentDashboard';
-import ExamRoom from './pages/student/ExamRoom';
-import SessionDetails from './pages/admin/SessionDetails'; // Add this import
+import Landing from './pages/Landing.jsx';
+import Login from './pages/auth/Login.jsx';
+import Register from './pages/auth/Register.jsx';
+import FaceRegistration from './pages/FaceRegistration.jsx';
+import AdminDashboard from './pages/admin/AdminDashboard.jsx';
+import ExamList from './pages/admin/ExamList.jsx';
+import StudentDashboard from './pages/student/StudentDashboard.jsx';
+import ExamRoom from './pages/student/ExamRoom.jsx';
+import SessionDetails from './pages/admin/SessionDetails.jsx'; // Add this import
 import { ToastContainer } from './components/UI/Toast.jsx';
 
 function ProtectedRoute({ children, requiredRole }) {

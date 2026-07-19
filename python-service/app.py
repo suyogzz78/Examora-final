@@ -1,4 +1,5 @@
 # python/app.py - COMPLETE FIXED VERSION
+# python/app.py - COMPLETE FIXED VERSION
 
 from flask import Flask, request, jsonify
 from flask_cors import CORS
@@ -13,18 +14,35 @@ from sklearn.preprocessing import LabelEncoder
 from datetime import datetime
 import logging
 from pymongo import MongoClient
-from dotenv import load_dotenv
+# REMOVE THIS: from dotenv import load_dotenv
 from bson import ObjectId
 import hashlib
 from collections import defaultdict
 
-# ====== ENVIRONMENT SETUP ======
-load_dotenv()
+## ====== ENVIRONMENT SETUP ======
+import os
+import sys
+from pathlib import Path
+
+# Get the directory where app.py is located
+app_dir = Path(__file__).parent
+env_file = app_dir / '.env'
+
+print(f"Looking for .env at: {env_file}")
+print(f"File exists: {env_file.exists()}")
+
+# Read the .env file manually
+with open(env_file, 'r') as f:
+    for line in f:
+        if line.strip() and not line.startswith('#'):
+            key, value = line.strip().split('=', 1)
+            os.environ[key] = value
+            print(f"Set {key} = {value[:20]}...")
+
 MONGODB_URI = os.getenv('MONGODB_URI')
 
 if not MONGODB_URI:
     raise ValueError("MONGODB_URI not found in .env file")
-
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 

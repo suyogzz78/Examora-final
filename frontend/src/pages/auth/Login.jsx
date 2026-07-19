@@ -112,34 +112,43 @@ const SignIn = () => {
     return e;
   };
 
-  const handleSubmit = async (ev) => {
-    ev?.preventDefault?.();
-    const e = validate();
-    if (Object.keys(e).length > 0) return;
+ const handleSubmit = async (ev) => {
+  ev?.preventDefault?.();
+  const e = validate();
+  if (Object.keys(e).length > 0) return;
 
-    const user = await login(email, password);
-    if (user) {
+  console.log('🔵 Attempting login...');
+  const user = await login(email, password);
+  console.log('🟢 User after login:', user);
+  
+  if (user) {
+    console.log('🔵 User role:', user.role);
+    
+    if (user.role === 'admin') {
+      console.log('🟢 Admin detected! Navigating to /admin/dashboard');
+      navigate('/admin/dashboard');
+      return;
+    } else if (user.role === 'student') {
+      console.log('🟢 Student detected! Checking face status...');
       try {
         const faceStatus = await userAPI.getFaceStatus();
-        if (user.role === 'admin') {
-          navigate('/admin/dashboard');
-        } else if (user.role === 'student') {
-          if (!faceStatus.data.faceRegistered) {
-            navigate('/face-register');
-          } else {
-            navigate('/student/dashboard');
-          }
+        console.log('🟢 Face status:', faceStatus.data);
+        if (!faceStatus.data.faceRegistered) {
+          navigate('/face-register');
         } else {
-          navigate('/');
+          navigate('/student/dashboard');
         }
       } catch (err) {
-        console.error('Failed to get face status:', err);
-        if (user.role === 'admin') navigate('/admin/dashboard');
-        else navigate('/student/dashboard');
+        console.error('❌ Face status error:', err);
+        navigate('/student/dashboard');
       }
+    } else {
+      navigate('/');
     }
-  };
-
+  } else {
+    console.log('❌ Login failed - user is null');
+  }
+};
   return (
     <form onSubmit={handleSubmit}>
       <h1 className="text-[26px] font-semibold text-slate-900 mb-2">Welcome back</h1>

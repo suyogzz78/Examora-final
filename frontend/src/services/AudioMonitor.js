@@ -65,7 +65,7 @@ class AudioMonitor {
       return true;
       
     } catch (err) {
-      console.error('❌ Failed to start audio monitoring:', err.message);
+      console.warn('⚠️ Microphone permission denied or unavailable. Continuing without audio.');
       this.emit('Error', { message: err.message, code: err.name });
       return false;
     }

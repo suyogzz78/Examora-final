@@ -21,18 +21,17 @@ export const useAuthStore = create((set, get) => ({
   },
 
   login: async (email, password) => {
-    set({ loading: true, error: null });
-    try {
-      const { data } = await authAPI.login(email, password);
-      localStorage.setItem('token', data.token);
-      set({ user: data.user, token: data.token, loading: false });
-      return true;
-    } catch (err) {
-      set({ error: 'Email or password is not matching', loading: false });
-      return null; // Return null on failure
-    }
-  },
-
+  set({ loading: true, error: null });
+  try {
+    const { data } = await authAPI.login(email, password);
+    localStorage.setItem('token', data.token);
+    set({ user: data.user, token: data.token, loading: false });
+    return data.user; // ✅ Returns the user object
+  } catch (err) {
+    set({ error: err.response?.data?.message || 'Login failed', loading: false });
+    return null;
+  }
+},
   logout: () => {
     localStorage.removeItem('token');
     set({ user: null, token: null });
@@ -49,12 +48,13 @@ export const useAuthStore = create((set, get) => ({
 
 registerFace: async (frameBase64) => {
   try {
-    await authAPI.registerFace(frameBase64);
+    const response = await authAPI.registerFace(frameBase64);
     set(state => ({
       user: { ...state.user, faceDescriptor: true, faceRegisteredAt: new Date() }
     }));
     return true;
   } catch (err) {
+    console.error('Face registration failed:', err);
     throw err;
   }
 },

@@ -1,6 +1,7 @@
-
 import api from "./client.js";
+import axios from "axios";
 
+// ====== BACKEND API CALLS (Port 5000) ======
 export const authAPI = {
   register: (name, email, password) =>
     api.post("/auth/register", { name, email, password }),
@@ -32,25 +33,24 @@ export const sessionAPI = {
     api.put(`/sessions/${sessionId}/grades`, gradeData),
 };
 
+// ====== PROCTORING API ======
 export const proctoringAPI = {
-  verify: async (liveDescriptor, headPose, gazeAngle, faceCount, sessionId, frameImage) => {
+  verify: async (data) => {
     const payload = {
-      liveDescriptor: liveDescriptor || [],
-      headPose: headPose || { yaw: 0, pitch: 0, roll: 0 },
-      gazeAngle: gazeAngle || { x: 0, y: 0 },
-      faceCount: faceCount || 0,
-      sessionId: sessionId,
-      isFullscreen: !!document.fullscreenElement,
-      hasFocus: document.hasFocus()
+      sessionId: data.sessionId || data,
+      liveDescriptor: data.liveDescriptor || [],
+      headPose: data.headPose || { yaw: 0, pitch: 0, roll: 0 },
+      gazeAngle: data.gazeAngle || { x: 0, y: 0 },
+      faceCount: data.faceCount || 0,
+      frameImage: data.frameImage || '',
+      violations: data.violations || [],
+      isFullscreen: data.isFullscreen !== undefined ? data.isFullscreen : !!document.fullscreenElement,
+      hasFocus: data.hasFocus !== undefined ? data.hasFocus : document.hasFocus()
     };
-    
-    if (frameImage) {
-      payload.frameImage = frameImage;
-    }
     
     return api.post('/proctoring/verify', payload);
   },
-  
+
   verifyIdentity: (liveDescriptor, sessionId) =>
     api.post("/proctoring/verify-identity", { liveDescriptor, sessionId }),
 
@@ -63,14 +63,11 @@ export const proctoringAPI = {
   flagSession: (sessionId, reason) =>
     api.post(`/proctoring/session/${sessionId}/flag`, { reason }),
 
-
   logAudioViolation: (sessionId, violation) =>
     api.post("/proctoring/audio-violation", { sessionId, violation }),
   
-  
   getAudioViolations: (sessionId) =>
     api.get(`/proctoring/session/${sessionId}/audio-violations`),
-  
 
   getAudioStats: (sessionId) =>
     api.get(`/proctoring/session/${sessionId}/audio-stats`),
@@ -80,6 +77,32 @@ export const userAPI = {
   getProfile: () => api.get("/users/profile"),
   updateProfile: (name, email) => api.put("/users/profile", { name, email }),
   getFaceStatus: () => api.get("/users/face-status"),
-
   deleteStudent: (id) => api.delete(`/users/${id}`),
+};
+
+// ====== PYTHON SERVICE API CALLS (Port 5001) ======
+const PYTHON_API_URL = import.meta.env.VITE_PYTHON_URL || 'http://localhost:5001';
+const pythonApi = axios.create({ baseURL: PYTHON_API_URL });
+
+export const faceAPI = {
+  registerFace: (image, studentId) =>
+    pythonApi.post("/register-face", { image, studentId }),
+  
+  verifyFace: (image, studentId) =>
+    pythonApi.post("/verify-face", { image, studentId }),
+  
+  analyzeFrame: (image) =>
+    pythonApi.post("/analyze-frame", { image }),
+  
+  logAudioViolation: (sessionId, violation) =>
+    pythonApi.post("/log-audio-violation", { sessionId, violation }),
+  
+  getAudioViolations: (sessionId) =>
+    pythonApi.get(`/get-audio-violations/${sessionId}`),
+  
+  getStatus: () =>
+    pythonApi.get("/status"),
+  
+  getHealth: () =>
+    pythonApi.get("/health"),
 };

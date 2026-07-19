@@ -6,9 +6,13 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "postinstall": "node ./scripts/patch-face-api.cjs"
   },
   "dependencies": {
+    "@mediapipe/camera_utils": "^0.3.1675466862",
+    "@mediapipe/drawing_utils": "^0.3.1675466124",
+    "@mediapipe/face_mesh": "^0.4.1633559619",
     "@react-three/drei": "^9.88.0",
     "@react-three/fiber": "^8.15.12",
     "axios": "^1.7.2",
@@ -19,7 +23,10 @@
     "motion": "^12.38.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "react-hot-toast": "^2.4.1",
+    "react-query": "^3.39.3",
     "react-router-dom": "^6.23.2",
+    "three": "^0.128.0",
     "zustand": "^4.5.2"
   },
   "devDependencies": {
@@ -30,6 +37,8 @@
     "vite": "^5.2.9"
   },
   "overrides": {
-    "three": "^0.128.0"
+    "face-api.js": {
+      "typescript": "^5.0.0"
+    }
   }
 }
