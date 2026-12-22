@@ -1,17 +1,17 @@
-# Hugging Face Spaces (Docker). face-recognition builds dlib, so it needs cmake + a compiler.
+# Slim image for app.py only: mediapipe and YOLO from req.txt are not used by it,
+# and dlib-bin is a prebuilt dlib so nothing has to compile on a small free-tier builder.
 FROM python:3.11-slim
-
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        build-essential cmake libgl1 libglib2.0-0 \
-    && rm -rf /var/lib/apt/lists/*
 
 RUN useradd -m -u 1000 user
 WORKDIR /home/user/app
 
-COPY req.txt .
-RUN pip install --no-cache-dir -r req.txt
+RUN pip install --no-cache-dir \
+        flask==3.0.3 flask-cors==4.0.1 numpy==1.26.4 scikit-learn==1.5.2 \
+        opencv-python-headless==4.10.0.84 pillow==10.4.0 pymongo==4.8.0 \
+        dlib-bin face_recognition_models \
+    && pip install --no-cache-dir --no-deps face-recognition==1.3.0
 
-COPY --chown=user . .
+COPY --chown=user app.py .
 USER user
 
 ENV PORT=7860
