@@ -12,6 +12,8 @@ RUN pip install --no-cache-dir \
     && pip install --no-cache-dir --no-deps face-recognition==1.3.0
 
 COPY --chown=user app.py .
+# app.py writes the trained KNN model into ./models at runtime
+RUN mkdir models && chown user models
 USER user
 
 ENV PORT=7860
