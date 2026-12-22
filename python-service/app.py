@@ -28,16 +28,13 @@ from pathlib import Path
 app_dir = Path(__file__).parent
 env_file = app_dir / '.env'
 
-print(f"Looking for .env at: {env_file}")
-print(f"File exists: {env_file.exists()}")
-
-# Read the .env file manually
-with open(env_file, 'r') as f:
-    for line in f:
-        if line.strip() and not line.startswith('#'):
-            key, value = line.strip().split('=', 1)
-            os.environ[key] = value
-            print(f"Set {key} = {value[:20]}...")
+# Local dev reads .env; on a host the variables come from the environment.
+if env_file.exists():
+    with open(env_file, 'r') as f:
+        for line in f:
+            if line.strip() and not line.startswith('#'):
+                key, value = line.strip().split('=', 1)
+                os.environ.setdefault(key, value)
 
 MONGODB_URI = os.getenv('MONGODB_URI')
 
@@ -168,7 +165,7 @@ def load_embeddings_from_db():
                     except:
                         continue
         
-        logger.info(f"✅ Loaded {len(all_embeddings)} embeddings from {len(student_embeddings_cache)} students")
+        logger.info(f" Loaded {len(all_embeddings)} embeddings from {len(student_embeddings_cache)} students")
         
         if len(all_embeddings) >= 1:
             return train_knn_model()
@@ -212,6 +209,36 @@ def extract_face_embedding(image_base64):
 
 # ====== API ENDPOINTS ======
 
+@app.route('/debug/face-status', methods=['GET'])
+def debug_face_status():
+    """Debug endpoint to check face data status"""
+    try:
+        users = list(users_col.find(
+            {'faceDescriptors': {'$exists': True, '$ne': []}},
+            {'_id': 1, 'name': 1, 'email': 1}
+        ))
+        
+        user_data = []
+        for user in users:
+            user_data.append({
+                'id': str(user['_id']),
+                'name': user.get('name', 'Unknown'),
+                'email': user.get('email', 'Unknown'),
+                'face_count': len(user.get('faceDescriptors', []))
+            })
+        
+        return jsonify({
+            'status': 'ok',
+            'total_students_with_faces': len(user_data),
+            'students': user_data,
+            'knn_ready': knn_model is not None,
+            'total_embeddings': len(all_embeddings),
+            'classes': len(label_encoder.classes_) if label_encoder else 0,
+            'model_path_exists': os.path.exists(KNN_MODEL_PATH)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+    
 @app.route('/health', methods=['GET'])
 def health():
     return jsonify({
@@ -258,7 +285,7 @@ def register_face():
         
         load_embeddings_from_db()
         
-        logger.info(f"✅ Face registered for student {student_id}")
+        logger.info(f" Face registered for student {student_id}")
         
         return jsonify({
             'success': True,
@@ -446,7 +473,7 @@ def start_session():
             'violations': []
         })
         
-        logger.info(f"✅ Session started: {session_id}")
+        logger.info(f" Session started: {session_id}")
         
         return jsonify({
             'success': True,
@@ -524,4 +551,4 @@ if __name__ == '__main__':
     logger.info(f"🌐 Port: 5001")
     logger.info("=" * 50)
     
-    app.run(host='0.0.0.0', port=5001, debug=False, threaded=True)
+    app.run(host='0.0.0.0', port=int(os.getenv('PORT', 5001)), debug=False, threaded=True)

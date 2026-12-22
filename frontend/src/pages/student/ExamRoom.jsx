@@ -12,8 +12,6 @@ import {
   Mic,
   MicOff,
   Volume2,
-  VolumeX,
-  Headphones,
 } from "lucide-react";
 import { showToast } from "../../hooks/useToast";
 
@@ -44,6 +42,8 @@ export default function ExamRoom() {
   const [proctoringStatus, setProctoringStatus] = useState({
     faceDetected: false,
     faceVerified: false,
+    faceConfidence: 0,
+    faceCount: 0, // ✅ ADD: Track actual face count
     headStable: true,
     headYaw: 0,
     headPitch: 0,
@@ -51,6 +51,7 @@ export default function ExamRoom() {
     gazeY: 0,
     violations: 0,
     audioViolations: 0,
+    hasFocus: true,
   });
   const [showAlert, setShowAlert] = useState(null);
   const [recentViolations, setRecentViolations] = useState([]);
@@ -61,13 +62,15 @@ export default function ExamRoom() {
   const proctoringIntervalRef = useRef(null);
   const audioMonitorRef = useRef(null);
 
-  // Tracking refs for violations - ADD THESE
+  // Tracking refs for violations
   const gazeOffScreenStartTime = useRef(null);
   const totalHeadMovement = useRef(0);
   const lastViolationTime = useRef(0);
   const lastGazeX = useRef(0);
   const lastGazeY = useRef(0);
   const eyeMovementCount = useRef(0);
+  const focusLostCount = useRef(0);
+  const multipleFacesDetected = useRef(false);
 
   // Capture current video frame as base64
   const captureFrameAsBase64 = () => {
@@ -109,7 +112,7 @@ export default function ExamRoom() {
                 timestamp: new Date().toLocaleTimeString(),
               },
               ...prev,
-            ].slice(0, 5),
+            ].slice(0, 10),
           );
 
           setProctoringStatus((prev) => ({
@@ -132,7 +135,7 @@ export default function ExamRoom() {
             low: "bg-blue-500",
           };
           setShowAlert({
-            message: violation.message,
+            message: `🔊 ${violation.message}`,
             type: severityColors[violation.severity] || "bg-yellow-500",
             timestamp: Date.now(),
           });
@@ -188,24 +191,23 @@ export default function ExamRoom() {
     };
   }, []);
 
-  // FIXED: startCamera with audio permission
+  // Start camera with audio permission
   const startCamera = async () => {
     try {
       console.log("📷 Starting camera with audio...");
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { width: 640, height: 480, facingMode: "user" },
-        audio: true // Request audio permission
+        audio: true,
       });
 
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         streamRef.current = stream;
-        
-        // Wait for video to be ready
+
         await new Promise((resolve) => {
           videoRef.current.onloadedmetadata = () => resolve();
         });
-        
+
         await videoRef.current.play();
         console.log("✅ Camera started with audio");
 
@@ -215,11 +217,10 @@ export default function ExamRoom() {
       }
     } catch (err) {
       console.error("Camera error:", err);
-      // Try without audio if video fails
-      if (err.name === 'NotAllowedError' || err.name === 'NotFoundError') {
+      if (err.name === "NotAllowedError" || err.name === "NotFoundError") {
         try {
           const stream = await navigator.mediaDevices.getUserMedia({
-            video: { width: 640, height: 480, facingMode: "user" }
+            video: { width: 640, height: 480, facingMode: "user" },
           });
           if (videoRef.current) {
             videoRef.current.srcObject = stream;
@@ -284,127 +285,302 @@ export default function ExamRoom() {
     if (sessionId) loadSession();
   }, [sessionId]);
 
-  // ========== PROCTORING CHECK WITH RELAXED VIOLATIONS ==========
-  const performProctoringCheck = async () => {
-    if (!modelsLoaded || !videoRef.current) return;
-
-    try {
-      const faceapiModule = await loadFaceApi();
-      const frameImage = captureFrameAsBase64();
-
-      const detection = await faceapiModule
-        .detectSingleFace(
-          videoRef.current,
-          new faceapiModule.SsdMobilenetv1Options(),
-        )
-        .withFaceLandmarks()
-        .withFaceDescriptor();
-
-      const hasFace = !!detection;
-      let faceDescriptor = null;
-      let headYaw = 0,
-        headPitch = 0;
-      let gazeX = 0,
-        gazeY = 0;
-
-      if (detection) {
-        faceDescriptor = Array.from(detection.descriptor);
-        const landmarks = detection.landmarks;
-
-        // ===== HEAD POSE CALCULATION =====
-        const nose = landmarks.getNose();
-        const jawOutline = landmarks.getJawOutline();
-
-        if (nose.length > 0 && jawOutline.length > 0) {
-          const noseX = nose[0].x;
-          const leftJaw = jawOutline[0].x;
-          const rightJaw = jawOutline[jawOutline.length - 1].x;
-          const faceCenter = (leftJaw + rightJaw) / 2;
-
-          headYaw = ((noseX - faceCenter) / (rightJaw - leftJaw)) * 60;
-          const noseY = nose[0].y;
-          const eyeY =
-            (landmarks.getLeftEye()[0]?.y + landmarks.getRightEye()[0]?.y) / 2;
-          headPitch = ((noseY - eyeY) / 50) * 30;
-
-          headYaw = Math.min(Math.max(headYaw, -45), 45);
-          headPitch = Math.min(Math.max(headPitch, -30), 30);
-        }
-
-        // ===== GAZE CALCULATION =====
-        const leftEye = landmarks.getLeftEye();
-        const rightEye = landmarks.getRightEye();
-
-        if (leftEye.length > 0 && rightEye.length > 0) {
-          const leftEyeCenter = {
-            x: leftEye.reduce((sum, p) => sum + p.x, 0) / leftEye.length,
-            y: leftEye.reduce((sum, p) => sum + p.y, 0) / leftEye.length,
-          };
-          const rightEyeCenter = {
-            x: rightEye.reduce((sum, p) => sum + p.x, 0) / rightEye.length,
-            y: rightEye.reduce((sum, p) => sum + p.y, 0) / rightEye.length,
-          };
-
-          const leftEyeCorner = leftEye[0];
-          const rightEyeCorner = rightEye[rightEye.length - 1];
-
-          gazeX =
-            ((leftEyeCenter.x - leftEyeCorner.x) /
-              (rightEyeCorner.x - leftEyeCorner.x) -
-              0.5) *
-            40;
-          gazeY = ((leftEyeCenter.y - leftEyeCorner.y) / 20) * 30;
-
-          gazeX = Math.min(Math.max(gazeX, -30), 30);
-          gazeY = Math.min(Math.max(gazeY, -20), 20);
-        }
-      }
-
-      // RELAXED: Head stability thresholds increased
-      const isHeadStable = Math.abs(headYaw) < 40 && Math.abs(headPitch) < 30;
-      const faceCount = hasFace ? 1 : 0;
-
-      // ===== UPDATE UI =====
-      setProctoringStatus((prev) => ({
-        ...prev,
-        faceDetected: hasFace,
-        headStable: isHeadStable,
-        headYaw: headYaw,
-        headPitch: headPitch,
-        gazeX: gazeX,
-        gazeY: gazeY,
-      }));
-
-      // ===== LOG VALUES =====
-      console.log(
-        `📊 Face: ${hasFace ? "✅" : "❌"} | Yaw: ${headYaw.toFixed(1)}° | Pitch: ${headPitch.toFixed(1)}° | Gaze: (${gazeX.toFixed(1)}, ${gazeY.toFixed(1)}) | Stable: ${isHeadStable}`,
-      );
-
-      // ===== CHECK VIOLATIONS - RELAXED MODE =====
-      let violations = [];
-      const now = Date.now();
-
-      // 1. No Face → High violation (keep strict)
-      if (!hasFace) {
-        violations.push({
-          type: "no_face",
-          severity: "high",
-          score: 10,
-          message: "No face detected - please look at camera",
+  // ========== WINDOW FOCUS LOSS HANDLER ==========
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.hidden && sessionId) {
+        console.log("🔴 Tab switched!");
+        
+        // Log tab switch
+        proctoringAPI.logTabSwitch(sessionId);
+        
+        // Add to recent violations
+        setRecentViolations((prev) => [
+          {
+            id: Date.now(),
+            type: "tab_switch",
+            severity: "high",
+            message: "Tab switched! Stay on exam tab.",
+            timestamp: new Date().toLocaleTimeString(),
+          },
+          ...prev,
+        ].slice(0, 10));
+        
+        setProctoringStatus((prev) => ({
+          ...prev,
+          violations: prev.violations + 1,
+          hasFocus: false,
+        }));
+        
+        setShowAlert({
+          message: "⚠️ Tab switch detected! Stay on exam tab.",
+          type: "bg-red-500",
+          timestamp: Date.now(),
         });
+        setTimeout(() => setShowAlert(null), 5000);
+      } else if (!document.hidden) {
+        // Tab is visible again
+        setProctoringStatus((prev) => ({
+          ...prev,
+          hasFocus: true,
+        }));
+        console.log("🟢 Tab visible again");
+      }
+    };
+
+    const handleWindowBlur = () => {
+      if (sessionId) {
+        console.log("🔴 Window focus lost!");
+        
+        focusLostCount.current += 1;
+        
+        // Add to recent violations
+        setRecentViolations((prev) => [
+          {
+            id: Date.now(),
+            type: "window_focus_lost",
+            severity: "medium",
+            message: `Window lost focus (${focusLostCount.current})`,
+            timestamp: new Date().toLocaleTimeString(),
+          },
+          ...prev,
+        ].slice(0, 10));
+        
+        setProctoringStatus((prev) => ({
+          ...prev,
+          violations: prev.violations + 1,
+          hasFocus: false,
+        }));
+        
+        // Log to backend
+        try {
+          proctoringAPI.logAudioViolation(sessionId, {
+            type: "window_focus_lost",
+            severity: "medium",
+            message: "Window lost focus",
+            score: 3,
+          });
+        } catch (err) {
+          console.error("Failed to log focus loss:", err);
+        }
+        
+        setShowAlert({
+          message: "⚠️ Window lost focus! Stay on exam window.",
+          type: "bg-yellow-500",
+          timestamp: Date.now(),
+        });
+        setTimeout(() => setShowAlert(null), 4000);
+      }
+    };
+
+    const handleWindowFocus = () => {
+      if (sessionId) {
+        console.log("🟢 Window focus regained");
+        setProctoringStatus((prev) => ({
+          ...prev,
+          hasFocus: true,
+        }));
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("blur", handleWindowBlur);
+    window.addEventListener("focus", handleWindowFocus);
+
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("blur", handleWindowBlur);
+      window.removeEventListener("focus", handleWindowFocus);
+    };
+  }, [sessionId]);
+
+  // ========== PROCTORING CHECK WITH MULTIPLE FACES FIX ==========
+ // ========== PROCTORING CHECK WITH FULL DEBUGGING ==========
+const performProctoringCheck = async () => {
+  if (!modelsLoaded || !videoRef.current) {
+    console.log('⏳ Skipping check: models not loaded or no video');
+    return;
+  }
+
+  try {
+    console.log('🔍 === STARTING PROCTORING CHECK ===');
+    const faceapiModule = await loadFaceApi();
+    const frameImage = captureFrameAsBase64();
+
+    // ✅ DEBUG: Check if video is working
+    console.log('📹 Video dimensions:', {
+      width: videoRef.current.videoWidth,
+      height: videoRef.current.videoHeight,
+      readyState: videoRef.current.readyState
+    });
+
+    // ===== DETECT ALL FACES =====
+    console.log('🔍 Detecting faces...');
+    
+    const detections = await faceapiModule
+      .detectAllFaces(
+        videoRef.current,
+        new faceapiModule.SsdMobilenetv1Options({
+          minConfidence: 0.5  // Lower threshold for better detection
+        }),
+      )
+      .withFaceLandmarks()
+      .withFaceDescriptors();
+
+    // ✅ DEBUG: Log raw detection results
+    console.log('📊 Raw detection results:', {
+      count: detections.length,
+      detections: detections.map((d, i) => ({
+        faceIndex: i,
+        hasLandmarks: !!d.landmarks,
+        hasDescriptor: !!d.descriptor,
+        box: d.detection ? d.detection.box : null
+      }))
+    });
+
+    const faceCount = detections.length;
+    const hasFace = faceCount > 0;
+
+    console.log(`👤 Face count: ${faceCount}`);
+
+    // ✅ DEBUG: Force multiple faces for testing
+    // Uncomment this line to simulate multiple faces
+    // const faceCount = 2; // FORCE TESTING
+
+    let faceDescriptor = null;
+    let headYaw = 0, headPitch = 0;
+    let gazeX = 0, gazeY = 0;
+
+    // Use first face for analysis
+    if (hasFace) {
+      const detection = detections[0];
+      faceDescriptor = Array.from(detection.descriptor);
+      const landmarks = detection.landmarks;
+
+      // ===== HEAD POSE CALCULATION =====
+      const nose = landmarks.getNose();
+      const jawOutline = landmarks.getJawOutline();
+
+      if (nose.length > 0 && jawOutline.length > 0) {
+        const noseX = nose[0].x;
+        const leftJaw = jawOutline[0].x;
+        const rightJaw = jawOutline[jawOutline.length - 1].x;
+        const faceCenter = (leftJaw + rightJaw) / 2;
+
+        headYaw = ((noseX - faceCenter) / (rightJaw - leftJaw)) * 60;
+        const noseY = nose[0].y;
+        const eyeY = (landmarks.getLeftEye()[0]?.y + landmarks.getRightEye()[0]?.y) / 2;
+        headPitch = ((noseY - eyeY) / 50) * 30;
+
+        headYaw = Math.min(Math.max(headYaw, -45), 45);
+        headPitch = Math.min(Math.max(headPitch, -30), 30);
       }
 
-      // 2. Multiple Faces → High violation (keep strict)
-      if (faceCount > 1) {
-        violations.push({
+      // ===== GAZE CALCULATION =====
+      const leftEye = landmarks.getLeftEye();
+      const rightEye = landmarks.getRightEye();
+
+      if (leftEye.length > 0 && rightEye.length > 0) {
+        const leftEyeCenter = {
+          x: leftEye.reduce((sum, p) => sum + p.x, 0) / leftEye.length,
+          y: leftEye.reduce((sum, p) => sum + p.y, 0) / leftEye.length,
+        };
+        const rightEyeCenter = {
+          x: rightEye.reduce((sum, p) => sum + p.x, 0) / rightEye.length,
+          y: rightEye.reduce((sum, p) => sum + p.y, 0) / rightEye.length,
+        };
+
+        const leftEyeCorner = leftEye[0];
+        const rightEyeCorner = rightEye[rightEye.length - 1];
+
+        gazeX = ((leftEyeCenter.x - leftEyeCorner.x) /
+          (rightEyeCorner.x - leftEyeCorner.x) - 0.5) * 40;
+        gazeY = ((leftEyeCenter.y - leftEyeCorner.y) / 20) * 30;
+
+        gazeX = Math.min(Math.max(gazeX, -30), 30);
+        gazeY = Math.min(Math.max(gazeY, -20), 20);
+      }
+    }
+
+    const isHeadStable = Math.abs(headYaw) < 40 && Math.abs(headPitch) < 30;
+
+    // ===== UPDATE UI STATUS =====
+    setProctoringStatus((prev) => ({
+      ...prev,
+      faceDetected: hasFace,
+      faceCount: faceCount,
+      headStable: isHeadStable,
+      headYaw: headYaw,
+      headPitch: headPitch,
+      gazeX: gazeX,
+      gazeY: gazeY,
+      hasFocus: document.hasFocus(),
+    }));
+
+    // ✅ DEBUG: Log face count specifically
+    console.log(`📊 Face count: ${faceCount} (hasFace: ${hasFace})`);
+
+    // ===== CHECK VIOLATIONS =====
+    let violations = [];
+    const now = Date.now();
+
+    // ✅ DEBUG: Check multiple faces condition
+    console.log(`🔍 Checking multiple faces: faceCount=${faceCount}, condition=${faceCount > 1}`);
+
+    // ✅ FIX: Multiple faces violation
+    if (faceCount > 1) {
+      console.log(`🔴 MULTIPLE FACES DETECTED! Count: ${faceCount}`);
+      
+      violations.push({
+        type: "multiple_faces",
+        severity: "high",
+        score: 10,
+        message: `🚨 ${faceCount} faces detected - only you should be visible`,
+      });
+      
+      // ✅ ADD TO RECENT VIOLATIONS
+      setRecentViolations((prev) => [
+        {
+          id: Date.now(),
           type: "multiple_faces",
           severity: "high",
-          score: 10,
-          message: "Multiple faces detected - only you should be visible",
-        });
-      }
+          message: `${faceCount} faces detected!`,
+          timestamp: new Date().toLocaleTimeString(),
+        },
+        ...prev,
+      ].slice(0, 10));
+      
+      // ✅ SHOW ALERT
+      setShowAlert({
+        message: `🚨 Multiple faces detected! (${faceCount} faces)`,
+        type: "bg-red-500",
+        timestamp: Date.now(),
+      });
+      setTimeout(() => setShowAlert(null), 5000);
+      
+      // ✅ INCREMENT VIOLATION COUNT
+      setProctoringStatus((prev) => ({
+        ...prev,
+        violations: prev.violations + 1,
+      }));
+      
+      console.log('✅ Multiple faces violation added to list');
+    } else {
+      console.log(`✅ Only ${faceCount} face detected - no multiple faces violation`);
+    }
 
-      // 3. Head Turned - RELAXED: increased from 9° to 15°
+    // No Face violation
+    if (!hasFace) {
+      violations.push({
+        type: "no_face",
+        severity: "high",
+        score: 10,
+        message: "❌ No face detected - please look at camera",
+      });
+    }
+
+    // Head pose violations (only if exactly 1 face)
+    if (hasFace && faceCount === 1) {
       if (Math.abs(headYaw) > 15) {
         violations.push({
           type: "head_turned",
@@ -415,7 +591,6 @@ export default function ExamRoom() {
         });
       }
 
-      // 4. Head Tilted - RELAXED: increased from 9° to 15°
       if (Math.abs(headPitch) > 15) {
         violations.push({
           type: "head_tilted",
@@ -426,182 +601,81 @@ export default function ExamRoom() {
         });
       }
 
-      // 5. Head Movement Warning - RELAXED: 10°-15° range
-      if ((Math.abs(headYaw) > 10 || Math.abs(headPitch) > 10) &&
-          Math.abs(headYaw) <= 15 && Math.abs(headPitch) <= 15) {
+      const gazeMagnitude = Math.sqrt(gazeX * gazeX + gazeY * gazeY);
+      if (gazeMagnitude > 25) {
         violations.push({
-          type: "head_movement_warning",
+          type: "gaze_off_screen",
           severity: "low",
-          score: 1,
-          message: "⚠️ Head moving - please try to stay still",
+          score: 3,
+          value: gazeMagnitude,
+          message: `👀 Eyes looking away from screen`,
         });
       }
-
-      // 6. Excessive Head Movement - RELAXED
-      if (hasFace) {
-        const headMovement = Math.abs(headYaw) + Math.abs(headPitch);
-        if (headMovement > 25) {
-          totalHeadMovement.current += headMovement;
-          if (totalHeadMovement.current > 150) {
-            violations.push({
-              type: "excessive_head_movement",
-              severity: "medium",
-              score: 4,
-              message: "Excessive head movement detected",
-            });
-            totalHeadMovement.current = 0;
-          }
-        } else {
-          totalHeadMovement.current = Math.max(0, totalHeadMovement.current - 5);
-        }
-      }
-
-      // ===== EYE/GAZE VIOLATIONS - RELAXED =====
-      if (hasFace) {
-        const gazeMagnitude = Math.sqrt(gazeX * gazeX + gazeY * gazeY);
-        
-        // 1. Eye Movement Tracking - RELAXED
-        const gazeChange = Math.abs(gazeX - lastGazeX.current) + Math.abs(gazeY - lastGazeY.current);
-        lastGazeX.current = gazeX;
-        lastGazeY.current = gazeY;
-        
-        // Increased threshold from 5 to 10, and from 3 to 5 consecutive movements
-        if (gazeChange > 10) {
-          eyeMovementCount.current += 1;
-          if (eyeMovementCount.current > 5) {
-            violations.push({
-              type: "rapid_eye_movement",
-              severity: "low",
-              score: 3,
-              message: "👀 Rapid eye movement detected",
-            });
-            eyeMovementCount.current = 0;
-          }
-        } else {
-          eyeMovementCount.current = Math.max(0, eyeMovementCount.current - 1);
-        }
-        
-        // 2. Eyes Not Looking at Screen - RELAXED: increased from 15 to 25
-        if (gazeMagnitude > 25) {
-          violations.push({
-            type: "gaze_off_screen",
-            severity: "low",
-            score: 3,
-            value: gazeMagnitude,
-            message: `👀 Eyes looking away`,
-          });
-        }
-        
-        // 3. Prolonged Gaze Off Screen - RELAXED: 20 threshold, 5s duration
-        if (gazeMagnitude > 20) {
-          if (gazeOffScreenStartTime.current === null) {
-            gazeOffScreenStartTime.current = now;
-          } else if (now - gazeOffScreenStartTime.current > 5000) {
-            violations.push({
-              type: "prolonged_gaze_off_screen",
-              severity: "medium",
-              score: 5,
-              message: "⏰ Eyes off screen for 5+ seconds",
-            });
-            gazeOffScreenStartTime.current = null;
-          }
-        } else {
-          gazeOffScreenStartTime.current = null;
-        }
-        
-        // 4. Eye Direction - RELAXED: increased thresholds
-        if (Math.abs(gazeX) > 28) {
-          violations.push({
-            type: "eye_direction",
-            severity: "low",
-            score: 3,
-            message: `Eyes looking ${gazeX > 0 ? "RIGHT" : "LEFT"}`,
-          });
-        }
-        
-        if (Math.abs(gazeY) > 22) {
-          violations.push({
-            type: "eye_direction",
-            severity: "low",
-            score: 3,
-            message: `Eyes looking ${gazeY > 0 ? "DOWN" : "UP"}`,
-          });
-        }
-      }
-
-      // ===== PROCESS VIOLATIONS =====
-      if (violations.length > 0) {
-        if (now - lastViolationTime.current > 3000) {
-          console.log("🚨 Violations detected:", violations);
-
-          const newViolations = violations.map((v) => ({
-            id: Date.now() + Math.random(),
-            type: v.type,
-            severity: v.severity,
-            message: v.message,
-            value: v.value,
-            timestamp: new Date().toLocaleTimeString(),
-            score: v.score,
-          }));
-
-          setRecentViolations((prev) =>
-            [...newViolations, ...prev].slice(0, 10),
-          );
-
-          setProctoringStatus((prev) => ({
-            ...prev,
-            violations: prev.violations + violations.length,
-          }));
-
-          const firstViolation = violations[0];
-          setShowAlert({
-            message: `⚠️ ${firstViolation.message}`,
-            type: firstViolation.severity === "high" ? "bg-red-500" : "bg-yellow-500",
-            timestamp: Date.now(),
-          });
-          setTimeout(() => setShowAlert(null), 4000);
-
-          lastViolationTime.current = now;
-
-          try {
-            for (const v of violations) {
-              await proctoringAPI.logAudioViolation(sessionId, v);
-            }
-          } catch (err) {
-            console.error("Failed to log violations:", err);
-          }
-        }
-      }
-
-      // ===== SEND TO BACKEND =====
-      try {
-        const proctoringData = {
-          sessionId,
-          liveDescriptor: faceDescriptor || [],
-          faceCount,
-          headPose: { yaw: headYaw, pitch: headPitch, roll: 0 },
-          gazeAngle: { x: gazeX, y: gazeY },
-          isFullscreen: !!document.fullscreenElement,
-          hasFocus: document.hasFocus(),
-          frameImage: frameImage,
-          violations: violations,
-        };
-
-        const result = await proctoringAPI.verify(proctoringData);
-        if (result.data.violations > 0) {
-          setProctoringStatus((prev) => ({
-            ...prev,
-            violations: result.data.violations,
-          }));
-        }
-      } catch (backendErr) {
-        // Don't crash if backend fails
-        console.warn('Backend proctoring check failed:', backendErr.message);
-      }
-    } catch (err) {
-      console.error("Proctoring check failed:", err);
     }
-  };
+
+    // Window focus lost
+    if (!document.hasFocus()) {
+      // This is handled by the separate useEffect
+    }
+
+    console.log(`📊 Total violations to send: ${violations.length}`);
+
+    // ===== SEND TO BACKEND =====
+    try {
+      const proctoringData = {
+        sessionId,
+        liveDescriptor: faceDescriptor || [],
+        faceCount,
+        headPose: { yaw: headYaw, pitch: headPitch, roll: 0 },
+        gazeAngle: { x: gazeX, y: gazeY },
+        isFullscreen: !!document.fullscreenElement,
+        hasFocus: document.hasFocus(),
+        frameImage: frameImage,
+        violations: violations,
+      };
+
+      console.log('📤 Sending to backend:', {
+        sessionId,
+        faceCount,
+        hasFocus: document.hasFocus(),
+        violationsCount: violations.length
+      });
+
+      const result = await proctoringAPI.verify(proctoringData);
+      console.log('📥 Backend response:', result.data);
+
+      // Update face verification status
+      if (result.data.identityVerified !== undefined) {
+        setProctoringStatus((prev) => ({
+          ...prev,
+          faceVerified: result.data.identityVerified,
+          faceConfidence: result.data.identityConfidence || 0,
+          violations: result.data.violations || prev.violations,
+        }));
+
+        // Face mismatch
+        if (result.data.identityVerified === false) {
+          console.log("🔴 FACE MISMATCH DETECTED BY BACKEND!");
+          // ... face mismatch handling
+        }
+      }
+
+      if (result.data.violations > 0) {
+        setProctoringStatus((prev) => ({
+          ...prev,
+          violations: result.data.violations,
+        }));
+      }
+    } catch (backendErr) {
+      console.warn('Backend proctoring check failed:', backendErr.message);
+    }
+
+    console.log('🔍 === PROCTORING CHECK COMPLETE ===');
+
+  } catch (err) {
+    console.error("❌ Proctoring check failed:", err);
+  }
+};
   // ========== END PROCTORING CHECK ==========
 
   // Start periodic proctoring
@@ -620,33 +694,15 @@ export default function ExamRoom() {
     const keepAlive = setInterval(() => {
       if (audioMonitorRef.current?.audioContext) {
         const ctx = audioMonitorRef.current.audioContext;
-        if (ctx.state === 'suspended') {
-          console.log('🔄 Audio context suspended, resuming...');
-          ctx.resume().catch(err => console.warn('Failed to resume:', err));
+        if (ctx.state === "suspended") {
+          console.log("🔄 Audio context suspended, resuming...");
+          ctx.resume().catch((err) => console.warn("Failed to resume:", err));
         }
       }
     }, 5000);
 
     return () => clearInterval(keepAlive);
   }, [audioEnabled]);
-
-  // Tab switch detection
-  useEffect(() => {
-    const handleVisibilityChange = () => {
-      if (document.hidden && sessionId) {
-        proctoringAPI.logTabSwitch(sessionId);
-        setShowAlert({
-          message: "⚠️ Tab switch detected! Stay on exam tab.",
-          type: "bg-red-500",
-          timestamp: Date.now(),
-        });
-        setTimeout(() => setShowAlert(null), 5000);
-      }
-    };
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    return () =>
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-  }, [sessionId]);
 
   const handleSaveAnswer = async (questionId, answer) => {
     if (!questionId) return;
@@ -741,7 +797,7 @@ export default function ExamRoom() {
         <div className="px-4 py-2">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2 flex-wrap">
-              {/* Face Status */}
+              {/* Face Detection Status */}
               <div
                 className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all ${
                   proctoringStatus.faceDetected
@@ -751,7 +807,50 @@ export default function ExamRoom() {
               >
                 <Shield className="w-3 h-3" />
                 <span>
-                  {proctoringStatus.faceDetected ? "Face Detected" : "No Face"}
+                  {proctoringStatus.faceDetected
+                    ? proctoringStatus.faceCount > 1
+                      ? `⚠️ ${proctoringStatus.faceCount} Faces`
+                      : "Face Detected"
+                    : "No Face"}
+                </span>
+              </div>
+
+              {/* ✅ Face Verification Status */}
+              <div
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all ${
+                  proctoringStatus.faceVerified
+                    ? "bg-green-500/20 text-green-400 border border-green-500/30"
+                    : proctoringStatus.faceDetected
+                    ? "bg-red-500/20 text-red-400 border border-red-500/30 animate-pulse"
+                    : "bg-slate-500/20 text-slate-400 border border-slate-500/30"
+                }`}
+              >
+                <Shield className="w-3 h-3" />
+                <span>
+                  {proctoringStatus.faceVerified
+                    ? "✅ Face Verified"
+                    : proctoringStatus.faceDetected
+                    ? "❌ Face Mismatch!"
+                    : "No Face"}
+                </span>
+                {proctoringStatus.faceConfidence > 0 && (
+                  <span className="text-[10px] opacity-70">
+                    ({Math.round(proctoringStatus.faceConfidence * 100)}%)
+                  </span>
+                )}
+              </div>
+
+              {/* ✅ Window Focus Status */}
+              <div
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all ${
+                  proctoringStatus.hasFocus
+                    ? "bg-green-500/20 text-green-400 border border-green-500/30"
+                    : "bg-red-500/20 text-red-400 border border-red-500/30 animate-pulse"
+                }`}
+              >
+                <Monitor className="w-3 h-3" />
+                <span>
+                  {proctoringStatus.hasFocus ? "Focus OK" : "Focus Lost!"}
                 </span>
               </div>
 
@@ -800,7 +899,11 @@ export default function ExamRoom() {
                       : "bg-slate-500/20 text-slate-400 border border-slate-500/30"
                   }`}
                 >
-                  {audioEnabled ? <Mic className="w-3 h-3" /> : <MicOff className="w-3 h-3" />}
+                  {audioEnabled ? (
+                    <Mic className="w-3 h-3" />
+                  ) : (
+                    <MicOff className="w-3 h-3" />
+                  )}
                   <span>{audioEnabled ? "Audio Active" : "Audio Off"}</span>
                 </div>
 
@@ -808,9 +911,14 @@ export default function ExamRoom() {
                   <div className="flex items-center gap-1.5">
                     <div className="w-20 h-1.5 bg-slate-700 rounded-full overflow-hidden">
                       <div
-                        className={`h-full transition-all duration-100 ${getAudioLevelColor(audioLevel)}`}
+                        className={`h-full transition-all duration-100 ${getAudioLevelColor(
+                          audioLevel
+                        )}`}
                         style={{
-                          width: `${Math.min(100, Math.max(0, ((audioLevel + 100) / 100) * 100))}%`,
+                          width: `${Math.min(
+                            100,
+                            Math.max(0, ((audioLevel + 100) / 100) * 100)
+                          )}%`,
                         }}
                       />
                     </div>
@@ -828,7 +936,8 @@ export default function ExamRoom() {
               <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-orange-500/20 text-orange-400 border border-orange-500/30">
                 <Eye className="w-3 h-3" />
                 <span>
-                  Violations: {proctoringStatus.violations + proctoringStatus.audioViolations}
+                  Violations:{" "}
+                  {proctoringStatus.violations + proctoringStatus.audioViolations}
                 </span>
               </div>
             </div>
@@ -847,12 +956,18 @@ export default function ExamRoom() {
                     : "Enable audio monitoring"
                 }
               >
-                {audioEnabled ? <Mic className="w-4 h-4" /> : <MicOff className="w-4 h-4" />}
+                {audioEnabled ? (
+                  <Mic className="w-4 h-4" />
+                ) : (
+                  <MicOff className="w-4 h-4" />
+                )}
               </button>
 
               <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-800/50 border border-slate-700">
                 <Camera
-                  className={`w-3.5 h-3.5 ${modelsLoaded ? "text-green-400" : "text-yellow-400"}`}
+                  className={`w-3.5 h-3.5 ${
+                    modelsLoaded ? "text-green-400" : "text-yellow-400"
+                  }`}
                 />
                 <span className="text-[11px] text-slate-300 font-medium">
                   {modelsLoaded ? "Proctoring Active" : "Loading..."}
@@ -861,6 +976,7 @@ export default function ExamRoom() {
             </div>
           </div>
 
+          {/* Recent Violations */}
           {recentViolations.length > 0 && (
             <div className="mt-2 pt-2 border-t border-slate-700/50">
               <div className="flex items-center gap-2 text-[10px] text-slate-400 mb-1">
@@ -872,14 +988,17 @@ export default function ExamRoom() {
                   <div
                     key={v.id}
                     className={`text-[10px] px-2 py-0.5 rounded-full whitespace-nowrap ${
-                      v.severity === "high"
+                      v.severity === "high" ||
+                      v.type === "face_mismatch" ||
+                      v.type === "multiple_faces" ||
+                      v.type === "tab_switch"
                         ? "bg-red-500/20 text-red-400"
                         : v.severity === "medium"
-                          ? "bg-yellow-500/20 text-yellow-400"
-                          : "bg-blue-500/20 text-blue-400"
+                        ? "bg-yellow-500/20 text-yellow-400"
+                        : "bg-blue-500/20 text-blue-400"
                     }`}
                   >
-                    {v.message}
+                    {v.message || v.type.replace(/_/g, " ")}
                   </div>
                 ))}
               </div>
@@ -890,10 +1009,10 @@ export default function ExamRoom() {
 
       {showAlert && (
         <div
-          className={`fixed top-14 left-1/2 transform -translate-x-1/2 z-50 px-4 py-2 rounded-lg shadow-lg animate-pulse ${showAlert.type} text-white`}
+          className={`fixed top-14 left-1/2 transform -translate-x-1/2 z-50 px-4 py-2 rounded-lg shadow-lg animate-pulse ${showAlert.type} text-white max-w-[90%] text-center`}
         >
           <div className="flex items-center gap-2 text-sm font-medium">
-            <AlertTriangle className="w-4 h-4" />
+            <AlertTriangle className="w-4 h-4 flex-shrink-0" />
             <span>{showAlert.message}</span>
           </div>
         </div>
@@ -912,9 +1031,21 @@ export default function ExamRoom() {
             <div className="flex justify-between items-center text-[10px] text-white">
               <span className="flex items-center gap-1">
                 <div
-                  className={`w-1.5 h-1.5 rounded-full ${proctoringStatus.faceDetected ? "bg-green-500 animate-pulse" : "bg-red-500"}`}
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    proctoringStatus.faceVerified
+                      ? "bg-green-500 animate-pulse"
+                      : proctoringStatus.faceDetected
+                      ? "bg-red-500 animate-pulse"
+                      : "bg-red-500"
+                  }`}
                 />
-                {proctoringStatus.faceDetected ? "Face Detected" : "No Face"}
+                {proctoringStatus.faceVerified
+                  ? "Face Verified"
+                  : proctoringStatus.faceDetected
+                  ? proctoringStatus.faceCount > 1
+                    ? `${proctoringStatus.faceCount} Faces!`
+                    : "Face Mismatch!"
+                  : "No Face"}
               </span>
               {audioEnabled && audioLevel > -40 && (
                 <span className="flex items-center gap-1 text-red-400">
@@ -937,7 +1068,9 @@ export default function ExamRoom() {
             <div className="text-right">
               <p className="text-slate-400 text-xs">Time Remaining</p>
               <p
-                className={`text-3xl font-bold ${timeLeft < 60 ? "text-red-400" : "text-blue-400"} font-mono`}
+                className={`text-3xl font-bold ${
+                  timeLeft < 60 ? "text-red-400" : "text-blue-400"
+                } font-mono`}
               >
                 {formatTime(timeLeft || 0)}
               </p>
@@ -949,7 +1082,8 @@ export default function ExamRoom() {
           <div className="mb-6">
             <div className="flex justify-between text-sm text-slate-400 mb-2">
               <span>
-                Question {currentQuestionIndex + 1} of {exam?.questions?.length}
+                Question {currentQuestionIndex + 1} of{" "}
+                {exam?.questions?.length}
               </span>
               <span>Points: {currentQuestion?.points || 0}</span>
             </div>
@@ -957,7 +1091,10 @@ export default function ExamRoom() {
               <div
                 className="bg-gradient-to-r from-blue-500 to-purple-600 h-2 rounded-full transition-all duration-300"
                 style={{
-                  width: `${((currentQuestionIndex + 1) / (exam?.questions?.length || 1)) * 100}%`,
+                  width: `${
+                    ((currentQuestionIndex + 1) / (exam?.questions?.length || 1)) *
+                    100
+                  }%`,
                 }}
               />
             </div>

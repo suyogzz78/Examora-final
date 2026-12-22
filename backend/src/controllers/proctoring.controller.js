@@ -68,7 +68,13 @@ export const verifyProctoring = async (req, res, next) => {
     let runningScore = 0;
     let identityVerified = sessionState.identityConfirmed;
     
-    // ===== PROCESS FRONTEND VIOLATIONS (Head Pose, Gaze, etc.) =====
+    // ✅ DECLARE ALL VARIABLES AT THE TOP
+    let identityConfidence = 0;  // <-- ADD THIS
+    let showAlert = null;       // <-- ADD THIS
+    let identityDistance = 0;   // <-- ADD THIS (optional)
+    let identityMatchLevel = 'unknown'; // <-- ADD THIS (optional)
+    
+    // ===== PROCESS FRONTEND VIOLATIONS =====
     if (frontendViolations && frontendViolations.length > 0) {
       console.log('📊 Frontend violations:', frontendViolations);
       for (const v of frontendViolations) {
@@ -91,7 +97,7 @@ export const verifyProctoring = async (req, res, next) => {
       }
     }
     
-    // ===== PROCESS HEAD POSE FROM FRONTEND =====
+    // ===== PROCESS HEAD POSE =====
     if (headPose) {
       if (Math.abs(headPose.yaw || 0) > 25) {
         violations.push({
@@ -115,7 +121,7 @@ export const verifyProctoring = async (req, res, next) => {
       }
     }
     
-    // ===== PROCESS GAZE FROM FRONTEND =====
+    // ===== PROCESS GAZE =====
     if (gazeAngle) {
       const gazeMagnitude = Math.sqrt(
         (gazeAngle.x || 0) * (gazeAngle.x || 0) + 
@@ -155,21 +161,54 @@ export const verifyProctoring = async (req, res, next) => {
     // ===== CALL PYTHON SERVICE FOR FACE VERIFICATION =====
     if (frameImage && session.student) {
       try {
+        console.log(`🔍 Verifying face for student: ${session.student._id}`);
+        
         const knnResult = await pythonAPI.verifyFace(frameImage, session.student._id.toString());
-        identityVerified = knnResult.verified;
+        
+        console.log('📊 Python verification result:', JSON.stringify(knnResult, null, 2));
+        
+        // ✅ ASSIGN VALUES TO DECLARED VARIABLES
+        identityVerified = knnResult.verified === true;
+        identityConfidence = knnResult.confidence || 0;
+        identityDistance = knnResult.distance || 0;
+        identityMatchLevel = knnResult.match_level || 'unknown';
+        
+        console.log(`  - verified: ${identityVerified}`);
+        console.log(`  - confidence: ${identityConfidence}`);
+        console.log(`  - predicted_student: ${knnResult.predicted_student}`);
+        console.log(`  - distance: ${identityDistance}`);
+        
         sessionState.identityConfirmed = identityVerified;
         
+        // ✅ CREATE VIOLATION WHEN MISMATCH
         if (!identityVerified) {
+          console.log(`🚨 FACE MISMATCH DETECTED! Confidence: ${identityConfidence}`);
+          
           violations.push({
             type: 'face_mismatch',
             severity: 'high',
             score: 10,
-            timestamp: new Date()
+            timestamp: new Date(),
+            metadata: {
+              confidence: identityConfidence,
+              predicted_student: knnResult.predicted_student,
+              distance: identityDistance,
+              match_level: identityMatchLevel
+            }
           });
           runningScore += 10;
+          
+          // ✅ SET ALERT FOR UI
+          showAlert = {
+            message: '🚨 Face mismatch! You are not authorized for this exam.',
+            type: 'high'
+          };
+        } else {
+          console.log(`✅ Face verified successfully. Confidence: ${identityConfidence}`);
         }
       } catch (err) {
-        console.error('Python verification error:', err.message);
+        console.error('❌ Python verification error:', err.message);
+        // Don't fail the whole proctoring check
       }
     }
     
@@ -179,12 +218,13 @@ export const verifyProctoring = async (req, res, next) => {
         type: 'window_focus_lost',
         severity: 'medium',
         score: 3,
-        timestamp: new Date()
+        timestamp: new Date(),
+        metadata: { source: 'browser' }
       });
       runningScore += 3;
     }
     
-    // ===== SAVE VIOLATIONS =====
+    // ===== SAVE VIOLATIONS TO SESSION =====
     for (const v of violations) {
       session.violations.push({
         type: v.type,
@@ -206,23 +246,30 @@ export const verifyProctoring = async (req, res, next) => {
       session.flaggedAt = new Date();
     }
     
+    // ===== UPDATE SESSION IN DATABASE =====
     session.identityVerified = identityVerified;
+    session.identityConfidence = identityConfidence;
     session.violationScore = sessionState.totalScore;
     await session.save();
     
     console.log(`✅ Proctoring: verified=${identityVerified}, violations=${violations.length}, totalScore=${sessionState.totalScore}`);
     
+    // ===== SEND RESPONSE =====
     res.json({
       identityVerified: identityVerified,
+      identityConfidence: identityConfidence,
+      identityDistance: identityDistance,
+      identityMatchLevel: identityMatchLevel,
       violations: violations.length,
       violationTypes: violations.map(v => v.type),
       totalScore: sessionState.totalScore,
       flagged: sessionState.totalScore >= 30,
-      frameNumber: sessionState.frameCount
+      frameNumber: sessionState.frameCount,
+      showAlert: showAlert // Optional: send alert to frontend
     });
     
   } catch (err) {
-    console.error('Proctoring error:', err);
+    console.error('❌ Proctoring error:', err);
     res.status(500).json({ message: err.message });
   }
 };

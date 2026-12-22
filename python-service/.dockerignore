@@ -1,0 +1,6 @@
+cheat/
+venv/
+.venv/
+__pycache__/
+.env
+models/*.pkl
