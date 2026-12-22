@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown, LogOut, User } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "../../store/authStore";
-import ThemeToggle from "../UI/Themetoggle";
+import ThemeToggle from "../UI/ThemeToggle";
 
 export function Header({ adminName, adminEmail }) {
   const navigate = useNavigate();
